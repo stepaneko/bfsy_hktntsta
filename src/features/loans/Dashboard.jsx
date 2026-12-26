@@ -3,12 +3,12 @@ import { isAbortError } from '../../shared/api/httpClient.js';
 import { useAuth } from '../auth/useAuth.js';
 import { getItems } from '../catalog/catalogApi.js';
 import CatalogList from '../catalog/CatalogList.jsx';
-import { createLoan, getLoans } from './loansApi.js';
+import { createLoan, getLoans, returnLoan } from './loansApi.js';
 import LoansList from './LoansList.jsx';
 
 export default function Dashboard() {
   const { user, authorizedRequest } = useAuth();
-  const canBorrow = user?.role === 'editor';
+  const isEditor = user?.role === 'editor';
 
   const [items, setItems] = useState([]);
   const [catalogStatus, setCatalogStatus] = useState('loading');
@@ -19,15 +19,18 @@ export default function Dashboard() {
   const [loansError, setLoansError] = useState(null);
 
   const [borrowingItemId, setBorrowingItemId] = useState(null);
+  const [returningLoanId, setReturningLoanId] = useState(null);
   const [mutationError, setMutationError] = useState(null);
   const [mutationSuccess, setMutationSuccess] = useState(null);
 
   const mountedRef = useRef(true);
-  const borrowingRef = useRef(false);
+  const mutatingRef = useRef(false);
   const catalogAbortRef = useRef(null);
   const loansAbortRef = useRef(null);
   const catalogReqIdRef = useRef(0);
   const loansReqIdRef = useRef(0);
+
+  const isMutating = borrowingItemId !== null || returningLoanId !== null;
 
   const loadCatalog = useCallback(
     async ({ silent = false } = {}) => {
@@ -122,11 +125,11 @@ export default function Dashboard() {
 
   const handleBorrow = useCallback(
     async (item) => {
-      if (!canBorrow || borrowingRef.current) {
+      if (!isEditor || mutatingRef.current) {
         return;
       }
 
-      borrowingRef.current = true;
+      mutatingRef.current = true;
       setBorrowingItemId(item.id);
       setMutationError(null);
       setMutationSuccess(null);
@@ -154,13 +157,56 @@ export default function Dashboard() {
           loadLoans({ silent: true }),
         ]);
       } finally {
-        borrowingRef.current = false;
+        mutatingRef.current = false;
         if (mountedRef.current) {
           setBorrowingItemId(null);
         }
       }
     },
-    [authorizedRequest, canBorrow, loadCatalog, loadLoans],
+    [authorizedRequest, isEditor, loadCatalog, loadLoans],
+  );
+
+  const handleReturnLoan = useCallback(
+    async (loan, itemName) => {
+      if (!isEditor || mutatingRef.current) {
+        return;
+      }
+
+      mutatingRef.current = true;
+      setReturningLoanId(loan.id);
+      setMutationError(null);
+      setMutationSuccess(null);
+
+      try {
+        await returnLoan(authorizedRequest, loan.id);
+        if (!mountedRef.current) {
+          return;
+        }
+        setMutationSuccess(`Výpůjčka položky „${itemName}“ byla úspěšně vrácena.`);
+        await Promise.allSettled([
+          loadCatalog({ silent: true }),
+          loadLoans({ silent: true }),
+        ]);
+      } catch (error) {
+        if (!mountedRef.current || isAbortError(error) || error?.status === 401) {
+          return;
+        }
+        const message = error?.message || 'Vrácení výpůjčky se nezdařilo.';
+        setMutationError(
+          error?.status === 409 ? `${message} Katalog a výpůjčky byly obnoveny ze serveru.` : message,
+        );
+        await Promise.allSettled([
+          loadCatalog({ silent: true }),
+          loadLoans({ silent: true }),
+        ]);
+      } finally {
+        mutatingRef.current = false;
+        if (mountedRef.current) {
+          setReturningLoanId(null);
+        }
+      }
+    },
+    [authorizedRequest, isEditor, loadCatalog, loadLoans],
   );
 
   const itemsById = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
@@ -175,7 +221,7 @@ export default function Dashboard() {
           type="button"
           className="button button-secondary"
           onClick={handleRefreshAll}
-          disabled={borrowingItemId !== null}
+          disabled={isMutating}
         >
           Obnovit data
         </button>
@@ -199,8 +245,9 @@ export default function Dashboard() {
           status={catalogStatus}
           errorMessage={catalogError}
           onRetry={() => loadCatalog()}
-          canBorrow={canBorrow}
+          canBorrow={isEditor}
           borrowingItemId={borrowingItemId}
+          isMutating={isMutating}
           onBorrow={handleBorrow}
         />
 
@@ -210,6 +257,10 @@ export default function Dashboard() {
           status={loansStatus}
           errorMessage={loansError}
           onRetry={() => loadLoans()}
+          canReturn={isEditor}
+          returningLoanId={returningLoanId}
+          isMutating={isMutating}
+          onReturn={handleReturnLoan}
         />
       </div>
     </div>

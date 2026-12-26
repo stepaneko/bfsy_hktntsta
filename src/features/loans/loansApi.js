@@ -12,3 +12,11 @@ export function createLoan(authorizedRequest, itemId, { signal } = {}) {
     signal,
   });
 }
+
+export function returnLoan(authorizedRequest, loanId, { signal } = {}) {
+  return authorizedRequest(`/loans/${encodeURIComponent(loanId)}/return`, {
+    method: 'POST',
+    body: {},
+    signal,
+  });
+}

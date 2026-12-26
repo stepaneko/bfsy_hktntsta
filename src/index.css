@@ -254,6 +254,12 @@ body {
   color: #374151;
 }
 
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
 .sr-only {
   position: absolute;
   width: 1px;

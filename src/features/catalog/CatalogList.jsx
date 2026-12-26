@@ -7,6 +7,7 @@ export default function CatalogList({
   onRetry,
   canBorrow,
   borrowingItemId,
+  isMutating = false,
   onBorrow,
 }) {
   return (
@@ -45,7 +46,7 @@ export default function CatalogList({
               {items.map((item) => {
                 const isThisBorrowing = borrowingItemId === item.id;
                 const isUnavailable = item.available <= 0;
-                const isDisabled = isUnavailable || borrowingItemId !== null;
+                const isDisabled = isUnavailable || borrowingItemId !== null || isMutating;
 
                 let buttonText = 'Vypůjčit';
                 let ariaLabel = `Vypůjčit ${item.name}`;
