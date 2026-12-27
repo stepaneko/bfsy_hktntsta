@@ -36,6 +36,7 @@ Vite dev server standardně běží na `http://localhost:5173/`.
 - `npm start` — spustí lokální vývojový server (`vite`)
 - `npm test` — jednorázově spustí automatizované testy (`vitest run`)
 - `npm run lint` — spustí ESLint včetně pravidel přístupnosti `eslint-plugin-jsx-a11y`
+- `npm run report` — vygeneruje HTML a JSON reporty ESLintu a Vitestu včetně coverage do složky `reports/` (`lint:report`, `test:report`)
 - `npm run build` — vytvoří produkční sestavení do složky `dist/`
 
 ## Konfigurace adresy API
